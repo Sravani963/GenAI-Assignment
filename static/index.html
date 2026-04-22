@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoltEdge Warranty Agent</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      background: #1a1d2e;
+      border-bottom: 1px solid #2d3148;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header .logo { font-size: 22px; }
+    header h1 { font-size: 18px; font-weight: 600; color: #a78bfa; }
+    header span { font-size: 12px; color: #64748b; margin-left: auto; }
+
+    /* ── Layout ── */
+    .layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 300px;
+      background: #1a1d2e;
+      border-right: 1px solid #2d3148;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    .sidebar h2 {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748b;
+    }
+
+    /* Upload zone */
+    .upload-zone {
+      border: 2px dashed #3b4168;
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: #a78bfa;
+      background: rgba(167,139,250,0.05);
+    }
+    .upload-zone .icon { font-size: 28px; margin-bottom: 6px; }
+    .upload-zone p { font-size: 13px; color: #94a3b8; }
+    .upload-zone input { display: none; }
+
+    /* Preview */
+    #image-preview {
+      display: none;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #2d3148;
+    }
+    #image-preview img { width: 100%; display: block; max-height: 160px; object-fit: cover; }
+
+    /* Image type buttons */
+    .type-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .type-btn {
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1px solid #2d3148;
+      background: #12152a;
+      color: #94a3b8;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s;
+    }
+    .type-btn:hover { border-color: #a78bfa; color: #a78bfa; }
+    .type-btn.active { border-color: #a78bfa; background: rgba(167,139,250,0.12); color: #a78bfa; font-weight: 600; }
+
+    /* Upload button */
+    #upload-btn {
+      padding: 10px;
+      border-radius: 8px;
+      background: #7c3aed;
+      color: white;
+      font-size: 14px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    #upload-btn:hover { background: #6d28d9; }
+    #upload-btn:disabled { background: #2d3148; color: #64748b; cursor: not-allowed; }
+
+    /* Claim context */
+    .claim-context {
+      background: #12152a;
+      border: 1px solid #2d3148;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ctx-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #64748b;
+    }
+    .ctx-item .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #2d3148;
+      flex-shrink: 0;
+    }
+    .ctx-item.done .dot { background: #22c55e; }
+    .ctx-item.done { color: #e2e8f0; }
+
+    #new-chat-btn {
+      padding: 9px;
+      border-radius: 8px;
+      background: transparent;
+      color: #64748b;
+      font-size: 13px;
+      border: 1px solid #2d3148;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    #new-chat-btn:hover { border-color: #ef4444; color: #ef4444; }
+
+    /* ── Chat panel ── */
+    .chat-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .messages::-webkit-scrollbar { width: 6px; }
+    .messages::-webkit-scrollbar-track { background: transparent; }
+    .messages::-webkit-scrollbar-thumb { background: #2d3148; border-radius: 3px; }
+
+    .msg {
+      max-width: 75%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #7c3aed;
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: #1a1d2e;
+      border: 1px solid #2d3148;
+      color: #e2e8f0;
+      border-bottom-left-radius: 4px;
+    }
+    .msg.system-note {
+      align-self: center;
+      background: rgba(34,197,94,0.08);
+      border: 1px solid rgba(34,197,94,0.2);
+      color: #86efac;
+      font-size: 12px;
+      text-align: center;
+      border-radius: 20px;
+      padding: 6px 14px;
+      max-width: 90%;
+    }
+
+    /* Decision card */
+    .decision-card {
+      align-self: flex-start;
+      background: #1a1d2e;
+      border: 1px solid #2d3148;
+      border-radius: 12px;
+      padding: 16px;
+      max-width: 75%;
+      font-size: 13px;
+    }
+    .decision-card .status-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+    }
+    .status-badge.approved { background: rgba(34,197,94,0.15); color: #22c55e; }
+    .status-badge.denied { background: rgba(239,68,68,0.15); color: #ef4444; }
+    .status-badge.pending, .status-badge.needs_more_info { background: rgba(245,158,11,0.15); color: #f59e0b; }
+    .decision-card .reasoning { color: #94a3b8; line-height: 1.6; margin-bottom: 8px; }
+    .decision-card .action { color: #a78bfa; font-weight: 500; }
+    .confidence-bar {
+      margin-top: 10px;
+      background: #2d3148;
+      border-radius: 4px;
+      height: 4px;
+      overflow: hidden;
+    }
+    .confidence-bar .fill {
+      height: 100%;
+      background: #7c3aed;
+      border-radius: 4px;
+    }
+
+    /* Spinner */
+    .spinner {
+      align-self: flex-start;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #64748b;
+      font-size: 13px;
+      padding: 12px 16px;
+      background: #1a1d2e;
+      border: 1px solid #2d3148;
+      border-radius: 12px;
+    }
+    .spinner .dot-anim span {
+      display: inline-block;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: #7c3aed;
+      margin: 0 2px;
+      animation: bounce 1.2s infinite ease-in-out;
+    }
+    .spinner .dot-anim span:nth-child(2) { animation-delay: 0.2s; }
+    .spinner .dot-anim span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40% { transform: translateY(-6px); opacity: 1; }
+    }
+
+    /* Input bar */
+    .input-bar {
+      padding: 16px 24px;
+      border-top: 1px solid #2d3148;
+      background: #1a1d2e;
+      display: flex;
+      gap: 10px;
+    }
+    .input-bar textarea {
+      flex: 1;
+      background: #0f1117;
+      border: 1px solid #2d3148;
+      border-radius: 10px;
+      color: #e2e8f0;
+      font-size: 14px;
+      padding: 10px 14px;
+      resize: none;
+      height: 44px;
+      line-height: 1.5;
+      outline: none;
+      transition: border-color 0.15s;
+      font-family: inherit;
+    }
+    .input-bar textarea:focus { border-color: #7c3aed; }
+    .input-bar button {
+      padding: 0 20px;
+      background: #7c3aed;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+    .input-bar button:hover { background: #6d28d9; }
+    .input-bar button:disabled { background: #2d3148; color: #64748b; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="logo">⚡</span>
+  <h1>VoltEdge Warranty Agent</h1>
+  <span id="session-label">No active session</span>
+</header>
+
+<div class="layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <h2>Upload Evidence</h2>
+
+    <div class="upload-zone" id="drop-zone">
+      <div class="icon">📎</div>
+      <p>Drop image here or click to browse</p>
+      <input type="file" id="file-input" accept="image/*" />
+    </div>
+
+    <div id="image-preview"><img id="preview-img" src="" alt="preview" /></div>
+
+    <div class="type-buttons">
+      <button class="type-btn active" data-type="damage">📷 Damage Photo</button>
+      <button class="type-btn" data-type="receipt">🧾 Receipt</button>
+      <button class="type-btn" data-type="serial_number">🔢 Serial Number</button>
+    </div>
+
+    <button id="upload-btn" disabled>Upload & Analyse</button>
+
+    <h2>Claim Context</h2>
+    <div class="claim-context">
+      <div class="ctx-item" id="ctx-damage"><span class="dot"></span> Damage photo</div>
+      <div class="ctx-item" id="ctx-receipt"><span class="dot"></span> Proof of purchase</div>
+      <div class="ctx-item" id="ctx-serial"><span class="dot"></span> Serial number</div>
+      <div class="ctx-item" id="ctx-decision"><span class="dot"></span> Decision reached</div>
+    </div>
+
+    <button id="new-chat-btn">🗑 New Chat</button>
+  </aside>
+
+  <!-- Chat -->
+  <main class="chat-panel">
+    <div class="messages" id="messages">
+      <div class="msg assistant">
+        👋 Hello! I'm the VoltEdge Warranty Agent. Tell me about your device issue and I'll help process your claim.
+      </div>
+    </div>
+
+    <div class="input-bar">
+      <textarea id="msg-input" placeholder="Describe your issue…" rows="1"></textarea>
+      <button id="send-btn">Send</button>
+    </div>
+  </main>
+
+</div>
+
+<script>
+  const API = "";
+  let sessionId = null;
+  let selectedFile = null;
+  let selectedType = "damage";
+
+  const messagesEl = document.getElementById("messages");
+  const msgInput = document.getElementById("msg-input");
+  const sendBtn = document.getElementById("send-btn");
+  const sessionLabel = document.getElementById("session-label");
+  const uploadBtn = document.getElementById("upload-btn");
+  const fileInput = document.getElementById("file-input");
+  const dropZone = document.getElementById("drop-zone");
+  const previewImg = document.getElementById("preview-img");
+  const imagePreview = document.getElementById("image-preview");
+
+  // ── Type buttons ──
+  document.querySelectorAll(".type-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".type-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      selectedType = btn.dataset.type;
+    });
+  });
+
+  // ── Drop zone / file input ──
+  dropZone.addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", e => handleFile(e.target.files[0]));
+  dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+  dropZone.addEventListener("drop", e => {
+    e.preventDefault();
+    dropZone.classList.remove("drag-over");
+    handleFile(e.dataTransfer.files[0]);
+  });
+
+  function handleFile(file) {
+    if (!file) return;
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = e => {
+      previewImg.src = e.target.result;
+      imagePreview.style.display = "block";
+    };
+    reader.readAsDataURL(file);
+    uploadBtn.disabled = false;
+  }
+
+  // ── Upload ──
+  uploadBtn.addEventListener("click", async () => {
+    if (!selectedFile) return;
+    if (!sessionId) { appendNote("Start a chat first to create a session."); return; }
+    uploadBtn.disabled = true;
+    const spinner = appendSpinner("Analysing image…");
+    const formData = new FormData();
+    formData.append("session_id", sessionId);
+    formData.append("image_type", selectedType);
+    formData.append("file", selectedFile);
+    try {
+      const res = await fetch(`${API}/claims/upload-image`, { method: "POST", body: formData });
+      const json = await res.json();
+      spinner.remove();
+      if (json.status) {
+        const d = json.data;
+        appendNote(`✅ ${selectedType.replace("_", " ")} analysed successfully`);
+        updateContext(selectedType);
+        if (d && d.report) {
+          appendAssistant(`**Vision Report:**\n• Type: ${d.report.damage_type || "—"}\n• Severity: ${d.report.severity}\n• Confidence: ${Math.round((d.report.confidence || 0) * 100)}%\n• ${d.report.description}`);
+        }
+      } else {
+        appendNote(`⚠️ ${json.message}`);
+      }
+    } catch (e) {
+      spinner.remove();
+      appendNote("Upload failed. Please try again.");
+    }
+    uploadBtn.disabled = false;
+    selectedFile = null;
+    fileInput.value = "";
+    imagePreview.style.display = "none";
+  });
+
+  // ── Send message ──
+  msgInput.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+  sendBtn.addEventListener("click", send);
+
+  async function send() {
+    const text = msgInput.value.trim();
+    if (!text) return;
+    msgInput.value = "";
+    sendBtn.disabled = true;
+    appendUser(text);
+    const spinner = appendSpinner("Thinking…");
+    try {
+      const body = { message: text };
+      if (sessionId) body.session_id = sessionId;
+      const res = await fetch(`${API}/claims/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      spinner.remove();
+      if (json.status) {
+        const d = json.data;
+        sessionId = d.session_id;
+        sessionLabel.textContent = `Session: ${sessionId.slice(0, 8)}…`;
+        const reply = d.reply || "";
+        const clean = reply.replace(/```decision[\s\S]*?```/g, "").trim();
+        if (clean) appendAssistant(clean);
+        if (d.decision) {
+          appendDecision(d.decision);
+          updateContext("decision");
+        }
+      } else {
+        appendAssistant("Sorry, something went wrong. Please try again.");
+      }
+    } catch (e) {
+      spinner.remove();
+      appendAssistant("Could not reach the server. Is it running?");
+    }
+    sendBtn.disabled = false;
+    msgInput.focus();
+  }
+
+  // ── DOM helpers ──
+  function appendUser(text) {
+    const el = document.createElement("div");
+    el.className = "msg user";
+    el.textContent = text;
+    messagesEl.appendChild(el);
+    scroll();
+  }
+
+  function appendAssistant(text) {
+    const el = document.createElement("div");
+    el.className = "msg assistant";
+    el.innerHTML = text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>");
+    messagesEl.appendChild(el);
+    scroll();
+  }
+
+  function appendNote(text) {
+    const el = document.createElement("div");
+    el.className = "msg system-note";
+    el.textContent = text;
+    messagesEl.appendChild(el);
+    scroll();
+  }
+
+  function appendSpinner(label) {
+    const el = document.createElement("div");
+    el.className = "spinner";
+    el.innerHTML = `<div class="dot-anim"><span></span><span></span><span></span></div> ${label}`;
+    messagesEl.appendChild(el);
+    scroll();
+    return el;
+  }
+
+  function appendDecision(d) {
+    const el = document.createElement("div");
+    el.className = "decision-card";
+    const pct = Math.round((d.confidence || 0) * 100);
+    el.innerHTML = `
+      <span class="status-badge ${d.status}">${d.status.replace("_", " ")}</span>
+      <div class="reasoning">${d.reasoning}</div>
+      ${d.recommended_action ? `<div class="action">→ ${d.recommended_action}</div>` : ""}
+      <div class="confidence-bar"><div class="fill" style="width:${pct}%"></div></div>
+      <div style="font-size:11px;color:#64748b;margin-top:4px">Confidence: ${pct}%</div>
+    `;
+    messagesEl.appendChild(el);
+    scroll();
+  }
+
+  function scroll() {
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function updateContext(type) {
+    if (type === "damage") document.getElementById("ctx-damage").classList.add("done");
+    if (type === "receipt") document.getElementById("ctx-receipt").classList.add("done");
+    if (type === "serial_number") document.getElementById("ctx-serial").classList.add("done");
+    if (type === "decision") document.getElementById("ctx-decision").classList.add("done");
+  }
+
+  // ── New chat ──
+  document.getElementById("new-chat-btn").addEventListener("click", () => {
+    sessionId = null;
+    sessionLabel.textContent = "No active session";
+    messagesEl.innerHTML = `<div class="msg assistant">👋 Hello! I'm the VoltEdge Warranty Agent. Tell me about your device issue and I'll help process your claim.</div>`;
+    document.querySelectorAll(".ctx-item").forEach(el => el.classList.remove("done"));
+    selectedFile = null;
+    fileInput.value = "";
+    imagePreview.style.display = "none";
+    uploadBtn.disabled = true;
+  });
+</script>
+
+</body>
+</html>
