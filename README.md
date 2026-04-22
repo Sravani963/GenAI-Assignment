@@ -32,8 +32,8 @@ Built with **FastAPI + GPT-4o + ChromaDB**.
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/your-username/voltedge-warranty-agent.git
-cd voltedge-warranty-agent
+git clone https://github.com/Sravani963/GenAI-Assignment.git
+cd GenAI-Assignment
 
 # 2. Configure environment
 cp .env.example .env
